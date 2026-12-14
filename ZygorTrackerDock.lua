@@ -7,6 +7,7 @@
 -- /ztd y N       vertical offset in pixels (default 0)
 -- /ztd x N       horizontal offset in pixels (default 0)
 -- /ztd arrow     Zygor's waypoint arrow fixed at the top centre in tracker style on/off
+-- /ztd debug     print where the tracker and Zygor are (for troubleshooting)
 
 local DEFAULTS = { enabled = true, hidetracker = true, x = 0, y = 0, matchwidth = true, arrow = true }
 local db
@@ -68,6 +69,33 @@ local proxy = CreateFrame("Frame", "ZygorTrackerDockAnchor", UIParent)
 proxy:SetSize(1, 1)
 local proxyKey
 
+-- Where the tracker normally sits (under the minimap, right side), for when the
+-- tracker itself has no usable position. That happens in gamepad mode on an
+-- account that never laid the tracker out with mouse and keyboard: the tracker
+-- then has no anchors (or a zero size), and copying them would put Zygor nowhere.
+local FALLBACK_WIDTH = 260
+local usingFallback
+local function FallbackAnchor()
+	usingFallback = true
+	proxyKey = nil   -- try the tracker's own position again on the next check
+	proxy:ClearAllPoints()
+	local mm = MinimapCluster
+	if mm and mm:GetBottom() then
+		proxy:SetPoint("TOPRIGHT", mm, "BOTTOMRIGHT", 0, -10)
+	else
+		proxy:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -260)
+	end
+	proxy:SetSize(FALLBACK_WIDTH, 400)
+end
+
+-- true when the proxy has a real rectangle on the screen
+local function ProxyOnScreen()
+	local l, t, w = proxy:GetLeft(), proxy:GetTop(), proxy:GetWidth()
+	if not (l and t and w) or w < 50 then return false end
+	local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+	return l < sw and l + w > 0 and t > 0 and t - 20 < sh
+end
+
 local function TrackerAnchor()
 	local otf = ObjectiveTrackerFrame
 	local parts = {}
@@ -82,9 +110,18 @@ local function TrackerAnchor()
 	for _, a in ipairs(parts) do key = key .. "|" .. a[1] .. tostring(a[2]) .. a[3] .. a[4] .. "," .. a[5] end
 	if key ~= proxyKey then
 		proxyKey = key
+		usingFallback = false
 		proxy:ClearAllPoints()
-		for _, a in ipairs(parts) do proxy:SetPoint(a[1], a[2], a[3], a[4], a[5]) end
-		proxy:SetSize(w, h)   -- ignored for any side the anchors already fix
+		local ok = #parts > 0
+		if ok then
+			ok = pcall(function()
+				for _, a in ipairs(parts) do proxy:SetPoint(a[1], a[2], a[3], a[4], a[5]) end
+			end)
+		end
+		proxy:SetSize(w > 50 and w or FALLBACK_WIDTH, h > 0 and h or 400)   -- ignored for any side the anchors already fix
+		if not ok or not ProxyOnScreen() then FallbackAnchor() end
+	elseif not ProxyOnScreen() then
+		FallbackAnchor()   -- the tracker's container may have moved off screen since
 	end
 	return proxy
 end
@@ -263,7 +300,17 @@ SLASH_ZYGORTRACKERDOCK1 = "/ztd"
 SlashCmdList.ZYGORTRACKERDOCK = function(msg)
 	local cmd, val = strsplit(" ", strtrim(msg or ""):lower())
 	val = tonumber(val)
-	if cmd == "tracker" then
+	if cmd == "debug" then
+		local otf = ObjectiveTrackerFrame
+		local gp = InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
+		print(("|cffffd100ZTD debug:|r gamepad UI %s, tracker points %s, size %s, fallback %s"):format(
+			tostring(gp), otf and otf:GetNumPoints() or "-", otf and ("%.0fx%.0f"):format(otf:GetSize()) or "-", tostring(usingFallback)))
+		local m = ZygorGuidesViewerFrameMaster
+		print(("|cffffd100ZTD debug:|r anchor left %s top %s, Zygor shown %s visible %s left %s top %s"):format(
+			tostring(proxy:GetLeft()), tostring(proxy:GetTop()), tostring(m and m:IsShown()), tostring(m and m:IsVisible()),
+			tostring(m and m:GetLeft()), tostring(m and m:GetTop())))
+		return
+	elseif cmd == "tracker" then
 		db.hidetracker = not db.hidetracker
 		ApplyTrackerVisibility()
 	elseif cmd == "arrow" then

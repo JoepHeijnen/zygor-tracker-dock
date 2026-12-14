@@ -13,6 +13,9 @@ The tracker stays hidden in combat too, and comes back in its place when you tur
 | `/ztd x N` | Horizontal offset in pixels (default 0) |
 | `/ztd y N` | Vertical offset in pixels (default 0) |
 | `/ztd arrow` | Zygor's waypoint arrow fixed at the top centre in tracker style, on or off |
+| `/ztd debug` | Print where the tracker and Zygor are (for troubleshooting) |
+
+If Blizzard's tracker has no usable position (for example in gamepad mode on an account that never used the tracker with mouse and keyboard), Zygor is placed under the minimap on the right instead, 260 wide.
 
 ## Requirements
 
