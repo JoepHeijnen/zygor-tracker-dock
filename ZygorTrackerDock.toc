@@ -1,0 +1,8 @@
+## Interface: 16001
+## Title: Zygor Tracker Dock
+## Notes: Puts the Zygor guide viewer in the place of the Blizzard objective tracker and hides that tracker.
+## Version: 1.0.0
+## OptionalDeps: ZygorGuidesViewerForever
+## SavedVariables: ZygorTrackerDockDB
+
+ZygorTrackerDock.lua

@@ -1,0 +1,35 @@
+# Builds the add-on zip and publishes it as a GitHub release
+# whenever a version tag (v1.2.3) is pushed.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build zip
+        run: |
+          ADDON=$(basename *.toc .toc)
+          VERSION=${GITHUB_REF_NAME#v}
+          TOCVERSION=$(sed -n 's/^## Version:[[:space:]]*//p' "$ADDON.toc" | tr -d '\r')
+          if [ "$VERSION" != "$TOCVERSION" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match ## Version: $TOCVERSION in $ADDON.toc"
+            exit 1
+          fi
+          mkdir -p "build/$ADDON"
+          git archive HEAD | tar -x -C "build/$ADDON"
+          (cd build && zip -r "../$ADDON-$VERSION.zip" "$ADDON")
+          echo "ZIP=$ADDON-$VERSION.zip" >> "$GITHUB_ENV"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --title "$GITHUB_REF_NAME" --generate-notes
