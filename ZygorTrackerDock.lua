@@ -99,9 +99,23 @@ end
 local function TrackerAnchor()
 	local otf = ObjectiveTrackerFrame
 	local parts = {}
+	local rmc = RightManagedFrameContainer
 	for i = 1, otf:GetNumPoints() do
 		local p, rel, rp, x, y = otf:GetPoint(i)
 		if rel == nil or rel == holder then rel = origParent or UIParent end   -- "relative to parent" meant Blizzard's container
+		-- In Blizzard's right column (its default spot) the tracker sits under whatever is shown above it.
+		-- Hidden in the holder it drops out of that column and keeps the spot it had back then (at login a
+		-- tall widget may have been there), so work out where Blizzard would put it now.
+		if rel == rmc and rmc and rmc.showingFrames and otf:GetParent() == holder then
+			local spacing, myIndex = rmc.spacing or 0, otf.layoutIndex or math.huge
+			y = -15   -- Blizzard's own gap on the Hunter (-26 with a 1px widget above); a fresh character got -121 for no visible reason
+			for frame in pairs(rmc.showingFrames) do
+				if frame ~= otf and frame:IsShown() and (frame.layoutIndex or 0) < myIndex then
+					y = y - frame:GetHeight() - spacing
+				end
+			end
+			y = math.floor(y + 0.5)
+		end
 		parts[#parts+1] = { p, rel, rp, x, y }
 	end
 	local w, h = otf:GetSize()
